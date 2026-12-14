@@ -10,4 +10,4 @@ Fiktivt skolcase. Inte beställt av eller kopplat till Nudie Jeans. Påhittade p
 - [06 Teknisk plan](docs/06-teknisk-plan.md)
 - [Skärmdumpar av projektvyer](docs/board/README.md)
 - Prototyp: **LÄGG IN LÄNK**
-- GitHub Project: **LÄGG IN LÄNK**
+- GitHub Project: - GitHub Project: https://github.com/users/neepteez/projects/4
