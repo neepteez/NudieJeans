@@ -1,6 +1,13 @@
 # Skärmdumpar av projektvyer
 
-![Board](board.png)
-![Tabell per epic](tabell-per-epic.png)
-![Roadmap](roadmap.png)
-![Must](must.png)
+## Board
+![Board](Board.png)
+
+## Tabell per epic
+![Tabell per epic](Tabell%20per%20epic.png)
+
+## Roadmap
+![Roadmap](Roadmap.png)
+
+## Must
+![Must](Must.png)
