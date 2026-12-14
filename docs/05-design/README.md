@@ -1,12 +1,12 @@
 # 05 Design
 
-- [Wireframes](wireframes.md)
-
+- [Wireframes](wireframes.md) (8 vyer)
+- Klickbar prototyp: https://neepteez.github.io/NudieJeans/docs/05-design/prototyp/ (filen `prototyp/index.html`)
 
 ## Skisser
-**Att göra:** rita kö, statussida och översikt för hand, fotografera och spara bilderna här. Länka dem sedan i den här filen.
+Handritade skisser: LÄGG IN FOTON HÄR (kö, statussida och översikt). Spara bilderna i den här mappen och länka dem i den här filen.
 
 ## Huvudflöden i prototypen
-- **Kund:** Status → erbjudande → acceptera
-- **Butik:** Kö → ny inlämning → jobbdetalj → byt status / för sliten → rabattkod
-- **Huvudkontor:** Översikt per station
+- **Kund:** Aktivera konto / logga in → mina jeans → status → erbjudande → acceptera → rabattkod
+- **Butik:** Logga in → kö → ny inlämning (med aktiveringskod) → jobbdetalj → byt status / för sliten → bekräfta → rabattkod
+- **Huvudkontor:** Logga in → översikt per station och månad → station (inga kunduppgifter)

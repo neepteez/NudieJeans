@@ -48,8 +48,8 @@ Växande reparationsvolymer gör att kunderna inte vet när jeansen är klara oc
 ## Scope
 | Med | Inte med |
 |---|---|
-| Inlämning i butik och statusföljning | Riktiga betalningar |
+| Inlämning i butik och statusföljning (kunden loggar in med e-post) | Riktiga betalningar |
 | Butikens kö och statusändringar | Inlämning per post |
 | Erbjudande om inlämning mot rabattkod | Inlösen av rabattkod i kassa eller webbshop |
 | Översikt per plats för huvudkontoret | Lagersystem för Re-use |
-| Egna butiker och partner | SMS-utskick, riktiga personuppgifter |
+| Egna butiker och partner (partner är butiker med typen Partner) | SMS- och mejlnotiser, flytt av jobb mellan butiker, ersättning vid skadat/försvunnet, riktiga personuppgifter |

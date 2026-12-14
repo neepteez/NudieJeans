@@ -1,67 +1,79 @@
 # 06 Teknisk plan
 
+Planen följer kundens svar i [02-kundfragor.md](02-kundfragor.md).
+
 ## ER-diagram
 ```mermaid
 erDiagram
-  STATION ||--o{ USER : har
+  STATION ||--o{ USER : har_personal
   STATION ||--o{ REPAIRJOB : ansvarar
+  USER ||--o{ REPAIRJOB : lamnar_in_som_kund
   REPAIRJOB ||--o{ STATUSEVENT : historik
+  REPAIRJOB ||--o{ JOBCOMMENT : kommentarer
   REPAIRJOB ||--o| OFFER : kan_fa
   OFFER ||--o| DISCOUNTCODE : ger
   STATION { guid id string name string type bool active }
-  USER { guid id string email string passwordHash string role guid stationId bool active }
-  REPAIRJOB { guid id string code string tokenHash string customerName string customerEmail string damage string status date estimatedReady string dateReason int version datetime createdAt datetime closedAt }
+  USER { guid id string email string name string passwordHash string activationCodeHash datetime activationExpires string role guid stationId bool active datetime anonymizedAt }
+  REPAIRJOB { guid id string code guid customerId guid stationId string damage string status date estimatedReady string dateReason int version datetime createdAt datetime closedAt }
   STATUSEVENT { guid id guid jobId string status datetime at guid userId }
+  JOBCOMMENT { guid id guid jobId guid userId string text datetime at }
   OFFER { guid id guid jobId string reason string answer datetime answeredAt }
-  DISCOUNTCODE { guid id guid offerId string code date expires }
+  DISCOUNTCODE { guid id guid offerId string code int percent date expires bool used }
 ```
+Roller (USER.role): Customer, Store (butik och partner) och HQ. STATION.type är Egen eller Partner. Kunden har ingen station (stationId är tom). Namn och e-post ligger bara på USER, så anonymisering sker på ett ställe.
 
 ## Statusflöde
 ```mermaid
 stateDiagram-v2
   [*] --> Inlamnad
-  Inlamnad --> IKo
-  IKo --> Lagas
-  Lagas --> Klar
-  Klar --> Hamtad
+  Inlamnad --> UnderLagning
+  UnderLagning --> KlarAttHamta
+  KlarAttHamta --> Hamtad
   Inlamnad --> ForSliten
-  IKo --> ForSliten
-  ForSliten --> Inlost: accepterat och bekräftat
-  ForSliten --> Klar: avböjt
+  ForSliten --> KlarAttHamta: kund avböjer
+  ForSliten --> [*]: kund accepterar och butiken bekräftar, rabattkod skapas
   Hamtad --> [*]
-  Inlost --> [*]
 ```
+Försenat och ej hämtat är inga egna statusar utan beräknas: "försenat" när klar senast passerat och jobbet inte är Klar att hämta eller Hämtad, "ej hämtat" när jobbet varit Klar att hämta i över 90 dagar.
 
 ## Arkitektur
 ```mermaid
 flowchart LR
   A[React + TypeScript] -->|HTTPS/JSON| B[ASP.NET Core Web API]
   B --> C[(SQL-databas via EF Core)]
+  B --> D[Bakgrundsjobb: anonymisering]
+  D --> C
 ```
 
 ## API-endpoints
 | Metod | Path | Vem | Story |
 |---|---|---|---|
-| POST | /api/auth/login | Alla | US-2.3 |
-| GET | /api/public/jobs/{token} | Kund | US-1.2, US-1.3 |
-| POST | /api/public/jobs/{token}/offer-answer | Kund | US-3.2 |
-| GET | /api/jobs | Butik | US-2.1, US-2.4 |
+| POST | /api/auth/login | Alla | US-2.3, US-1.5 |
+| POST | /api/auth/activate | Kund | US-1.5 |
+| GET | /api/me/jobs | Kund | US-1.2 |
+| GET | /api/me/jobs/{id} | Kund | US-1.2, US-1.3 |
+| POST | /api/me/jobs/{id}/offer-answer | Kund | US-3.2 |
+| GET | /api/jobs?status&q&overdue | Butik | US-2.1, US-2.4, US-2.5, US-2.6 |
 | POST | /api/jobs | Butik | US-1.1 |
 | GET | /api/jobs/{id} | Butik | US-2.2 |
 | PATCH | /api/jobs/{id}/status | Butik | US-2.2 |
 | PATCH | /api/jobs/{id}/estimate | Butik | US-1.4 |
+| POST | /api/jobs/{id}/comments | Butik | US-2.7 |
 | POST | /api/jobs/{id}/offer | Butik | US-3.1 |
 | POST | /api/jobs/{id}/offer/confirm | Butik | US-3.3 |
-| GET | /api/overview?from&to&type | HQ | US-4.1, US-4.2 |
+| GET | /api/overview?from&to&type | HQ | US-4.1, US-4.2, US-4.5 |
 | POST | /api/stations | HQ | US-4.3 |
 | POST | /api/users | HQ | US-4.3 |
 | PATCH | /api/users/{id} | HQ | US-4.3 |
 
+Anonymisering (US-4.6) körs som bakgrundsjobb och har inget endpoint.
+
 ## Behörighetsmatris
-| Åtgärd | Kund (token) | Butik/partner | HQ |
+| Åtgärd | Kund | Butik/partner | HQ |
 |---|---|---|---|
-| Se ett jobb | Eget, utan interna fält | Egen station | Nej |
-| Skapa jobb, byta status, datum | Nej | Egen station | Nej |
+| Se ett jobb | Eget, utan interna fält och kommentarer | Egen station | Nej |
+| Skapa jobb, byta status, ändra klar senast | Nej | Egen station | Nej |
+| Kommentera jobb | Nej | Egen station | Nej |
 | Skapa erbjudande, bekräfta inlämning | Nej | Egen station | Nej |
 | Svara på erbjudande | Eget | Nej | Nej |
 | Se rabattkod | Egen | Nej | Nej |
@@ -70,15 +82,22 @@ flowchart LR
 
 | Roll | Data som syns |
 |---|---|
-| Kund | Kod, status, historik, station, klartdatum, erbjudande, rabattkod |
-| Butik/partner | Egna stationens jobb inklusive namn, e-post och skada |
-| HQ | Aggregerade siffror, stationer, personalkonton |
+| Kund | Egna jobb: kod, status, historik, station, klar senast, erbjudande, rabattkod |
+| Butik/partner | Egna stationens jobb inklusive kundens namn, e-post, skada och kommentarer |
+| HQ | Aggregerade siffror per station och månad, stationer, personalkonton. Aldrig kundnamn eller e-post |
+
+## Personuppgifter
+Namn och e-post sparas så länge ärendet är aktivt och ett år efter att det avslutats. Därefter anonymiserar ett bakgrundsjobb användaren (USER.anonymizedAt) medan jobbet finns kvar för statistiken.
 
 ## Säkerhet
-Token: minst 128 bitar slump, bara hash sparas. Rate limiting på publika endpoints och inloggning. Station tas från inloggningen, aldrig från anropet. Versionsfält mot samtidiga ändringar.
+- Lösenord och aktiveringskoder lagras bara som hash. Aktiveringskoden är engångs och har ett utgångsdatum.
+- Rate limiting på inloggning och aktivering (429).
+- Kundens id och stationens id tas från inloggningen, aldrig från anropet. Jobb som inte hör till anroparen ger 404.
+- Versionsfält mot samtidiga ändringar.
+- Personal-endpoints utan inloggning ger 401, fel roll ger 403.
 
 ## Mätvärden
 | Mätvärde | Beräkning | Mål (antagande) |
 |---|---|---|
 | Andel jobb klara senast först lovade datum | klara i tid / alla klara | minst 85 % |
-| Skillnad i väntetid mellan stationer | median dagar Inlämnad→Klar, högsta minus lägsta station | minskar över tid |
+| Skillnad i väntetid mellan stationer | median dagar Inlämnad→Klar att hämta, högsta minus lägsta station | minskar över tid |

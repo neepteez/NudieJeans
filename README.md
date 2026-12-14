@@ -8,6 +8,7 @@ Fiktivt skolcase. Inte beställt av eller kopplat till Nudie Jeans. Påhittade p
 - [04 User stories](docs/04-user-stories.md)
 - [05 Design](docs/05-design/README.md)
 - [06 Teknisk plan](docs/06-teknisk-plan.md)
+- [AI-logg](docs/ai-logg.md)
 - [Skärmdumpar av projektvyer](docs/board/README.md)
 - Prototyp: https://neepteez.github.io/NudieJeans/docs/05-design/prototyp/
 - GitHub Project: https://github.com/users/neepteez/projects/4
