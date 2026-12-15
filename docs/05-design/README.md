@@ -4,7 +4,11 @@
 - Klickbar prototyp: https://neepteez.github.io/NudieJeans/docs/05-design/prototyp/ (filen `prototyp/index.html`)
 
 ## Skisser
-Handritade skisser: LÄGG IN FOTON HÄR (kö, statussida och översikt). Spara bilderna i den här mappen och länka dem i den här filen.
+Skärmdumpar från prototyp
+
+![Kundens statussida](skiss-kund-status.svg)
+![Butikens kö](skiss-butik-ko.svg)
+![Huvudkontorets översikt](skiss-hq-oversikt.svg)
 
 ## Huvudflöden i prototypen
 - **Kund:** Aktivera konto / logga in → mina jeans → status → erbjudande → acceptera → rabattkod
