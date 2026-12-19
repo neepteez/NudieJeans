@@ -1,30 +1,21 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Reparationstavlan.Tests;
 
-// Rökprov: visar att appen startar i testmiljö och att CI kan köra tester.
-// Senare byter vi till en egen factory med en egen testdatabas för varje test.
-public class HealthTests : IClassFixture<WebApplicationFactory<Program>>
+// Rökprov: visar att appen startar i testmiljö.
+public class HealthTests : IClassFixture<ApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly HttpClient _client;
 
-    public HealthTests(WebApplicationFactory<Program> factory)
+    public HealthTests(ApiFactory factory)
     {
-        var dbFile = Path.Combine(Path.GetTempPath(), $"test-{Guid.NewGuid():N}.db");
-        _factory = factory.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("ConnectionStrings:Default", $"Data Source={dbFile}");
-            builder.UseSetting("Seed:Enabled", "true");
-        });
+        _client = factory.CreateClient();
     }
 
     [Fact]
     public async Task Health_returns_200()
     {
-        var client = _factory.CreateClient();
-
-        var response = await client.GetAsync("/api/health");
+        var response = await _client.GetAsync("/api/health");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
