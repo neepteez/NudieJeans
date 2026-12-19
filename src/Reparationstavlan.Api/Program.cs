@@ -1,5 +1,7 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -42,6 +44,27 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
+// Spärr mot gissning av lösenord och koder: för många anrop från samma adress ger 429.
+// Gränsen läses ur konfigurationen vid varje anrop (appsettings.json, "RateLimiting").
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", httpContext =>
+    {
+        var config = httpContext.RequestServices.GetRequiredService<IConfiguration>();
+        var permits = config.GetValue("RateLimiting:AuthPermitLimit", 10);
+        var seconds = config.GetValue("RateLimiting:AuthWindowSeconds", 60);
+        var key = httpContext.Connection.RemoteIpAddress?.ToString() ?? "okand";
+
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permits,
+            Window = TimeSpan.FromSeconds(seconds),
+            QueueLimit = 0
+        });
+    });
+});
+
 var app = builder.Build();
 
 // Skapa/uppdatera databasen vid start och fyll med påhittad testdata om det är påslaget.
@@ -55,6 +78,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

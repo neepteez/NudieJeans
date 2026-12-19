@@ -6,7 +6,8 @@ namespace Reparationstavlan.Tests;
 
 /// <summary>
 /// Startar hela API:et i minnet med en egen tillfällig SQLite-databas och en slumpad JWT-nyckel.
-/// Ingen hemlighet ligger i koden.
+/// Ingen hemlighet ligger i koden. Spärren mot för många inloggningsförsök är hög här
+/// så att vanliga tester inte stoppas av den (se RateLimitedApiFactory).
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>
 {
@@ -17,6 +18,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbFile};Pooling=False");
         builder.UseSetting("Seed:Enabled", "true");
         builder.UseSetting("Jwt:Key", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
+        builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
     }
 
     protected override void Dispose(bool disposing)
