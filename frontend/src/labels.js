@@ -8,6 +8,7 @@ export const STATUS_LABEL = {
   ForSliten: "För sliten"
 };
 
+// Vanliga statusbyten för butiken. "För sliten" görs via erbjudandet, inte här.
 export const NEXT_STATUS = {
   Inlamnad: ["UnderLagning"],
   UnderLagning: ["KlarAttHamta"],
@@ -22,6 +23,13 @@ export const ROLE_LABEL = {
 
 export function statusLabel(status) {
   return STATUS_LABEL[status] || status;
+}
+
+// Butikens text om kundens svar på erbjudandet.
+export function offerAnswerForStore(answer) {
+  if (answer === "Accepted") return "Kunden har accepterat erbjudandet.";
+  if (answer === "Declined") return "Kunden har avböjt erbjudandet.";
+  return "Väntar på kundens svar.";
 }
 
 export function formatDateTime(value) {

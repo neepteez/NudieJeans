@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { NEXT_STATUS, formatDateTime, statusLabel } from "../labels";
+import { NEXT_STATUS, formatDateTime, offerAnswerForStore, statusLabel } from "../labels";
 
 export default function JobDetail({ id, onBack }) {
   const [job, setJob] = useState(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [reason, setReason] = useState("");
+  const [showOfferForm, setShowOfferForm] = useState(false);
 
   async function load() {
     setError("");
@@ -22,17 +24,32 @@ export default function JobDetail({ id, onBack }) {
     load();
   }, [id]);
 
-  async function changeStatus(newStatus) {
+  async function run(action) {
     setActionError("");
     setSaving(true);
     try {
-      setJob(await api.patch(`/api/jobs/${id}/status`, { newStatus }));
+      setJob(await action());
     } catch (err) {
       setActionError(err.message);
     } finally {
       setSaving(false);
     }
   }
+
+  const changeStatus = (newStatus) => run(() => api.patch(`/api/jobs/${id}/status`, { newStatus }));
+
+  async function sendOffer(event) {
+    event.preventDefault();
+    if (!reason.trim()) {
+      setActionError("Skriv en motivering till kunden.");
+      return;
+    }
+    await run(() => api.post(`/api/jobs/${id}/offer`, { reason }));
+    setShowOfferForm(false);
+    setReason("");
+  }
+
+  const confirmOffer = () => run(() => api.post(`/api/jobs/${id}/offer/confirm`));
 
   if (error) {
     return (
@@ -53,6 +70,8 @@ export default function JobDetail({ id, onBack }) {
   }
 
   const next = NEXT_STATUS[job.status] || [];
+  const canMarkWornOut = job.status === "Inlamnad" && !job.offer;
+  const offer = job.offer;
 
   return (
     <section className="card">
@@ -72,7 +91,7 @@ export default function JobDetail({ id, onBack }) {
         <dd>{job.estimatedReady}</dd>
       </dl>
 
-      {next.length > 0 ? (
+      {next.length > 0 && (
         <div className="row">
           {next.map((status) => (
             <button key={status} disabled={saving} onClick={() => changeStatus(status)}>
@@ -80,9 +99,56 @@ export default function JobDetail({ id, onBack }) {
             </button>
           ))}
         </div>
-      ) : (
-        <p className="hint">Jobbet är avslutat och kan inte ändras.</p>
       )}
+
+      {canMarkWornOut && !showOfferForm && (
+        <p>
+          <button className="secondary" onClick={() => setShowOfferForm(true)}>
+            Markera som för sliten
+          </button>
+        </p>
+      )}
+      {canMarkWornOut && showOfferForm && (
+        <form onSubmit={sendOffer}>
+          <label>
+            Motivering till kunden
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
+          </label>
+          <div className="row">
+            <button type="submit" disabled={saving}>
+              {saving ? "Sparar..." : "Skicka erbjudande"}
+            </button>
+            <button type="button" className="secondary" onClick={() => setShowOfferForm(false)}>
+              Avbryt
+            </button>
+          </div>
+        </form>
+      )}
+
+      {offer && (
+        <div className="notice">
+          <h3>Erbjudande</h3>
+          <p>
+            Motivering: <em>{offer.reason}</em>
+          </p>
+          <p>{offerAnswerForStore(offer.answer)}</p>
+          {offer.answer === "Accepted" && !job.discountCode && (
+            <button disabled={saving} onClick={confirmOffer}>
+              {saving ? "Sparar..." : "Bekräfta inlämning och skapa rabattkod"}
+            </button>
+          )}
+          {job.discountCode && (
+            <div>
+              <p>
+                Rabattkod ({job.discountCode.percent} %, giltig till {job.discountCode.expires}):
+              </p>
+              <p className="code">{job.discountCode.code}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {next.length === 0 && !offer && <p className="hint">Jobbet är avslutat och kan inte ändras.</p>}
       {actionError && <p className="error" role="alert">{actionError}</p>}
 
       <h3>Historik</h3>
