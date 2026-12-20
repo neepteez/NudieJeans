@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+# Lokala databasfiler (SQLite)
+*.db
+*.db-journal
