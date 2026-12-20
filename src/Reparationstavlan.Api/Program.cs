@@ -78,6 +78,10 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Serverar den byggda React-appen (wwwroot/index.html) från samma adress som API:et.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
