@@ -8,6 +8,8 @@ namespace Reparationstavlan.Tests;
 
 public static class TestData
 {
+    public const string CustomerPassword = "Nytt-losenord-123";
+
     public static string NewEmail() => $"kund-{Guid.NewGuid():N}@example.test";
     public static DateOnly InDays(int days) => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(days);
 }
@@ -45,4 +47,23 @@ public static class TestClientExtensions
     public static Task<HttpResponseMessage> PatchStatusAsync(this HttpClient client, Guid jobId, string newStatus) =>
         client.PatchAsync($"/api/jobs/{jobId}/status",
             JsonContent.Create(new ChangeStatusRequest { NewStatus = newStatus }));
+
+    /// <summary>Skapar en ny kund med ett jobb, aktiverar kontot och returnerar kundens inloggade klient.</summary>
+    public static async Task<(HttpClient Customer, CreateJobResponse Created)> NewCustomerWithJobAsync(
+        this ApiFactory factory, HttpClient store, DateOnly? estimatedReady = null)
+    {
+        var email = TestData.NewEmail();
+        var created = await store.CreateJobAsync(email, estimatedReady);
+        var activate = await factory.CreateClient().PostAsJsonAsync("/api/auth/activate",
+            new ActivateRequest { Email = email, Code = created.ActivationCode!, Password = TestData.CustomerPassword });
+        activate.EnsureSuccessStatusCode();
+        var customer = await factory.LoginClientAsync(email, TestData.CustomerPassword);
+        return (customer, created);
+    }
+
+    public static Task<HttpResponseMessage> CreateOfferAsync(this HttpClient store, Guid jobId, string reason = "Tyget är för slitet") =>
+        store.PostAsJsonAsync($"/api/jobs/{jobId}/offer", new CreateOfferRequest { Reason = reason });
+
+    public static Task<HttpResponseMessage> AnswerOfferAsync(this HttpClient customer, Guid jobId, bool accept) =>
+        customer.PostAsJsonAsync($"/api/me/jobs/{jobId}/offer-answer", new AnswerOfferRequest { Accept = accept });
 }

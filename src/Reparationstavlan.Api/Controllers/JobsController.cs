@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Reparationstavlan.Api.Auth;
 using Reparationstavlan.Api.Dtos;
+using Reparationstavlan.Api.Mapping;
 using Reparationstavlan.Domain;
 using Reparationstavlan.Infrastructure;
 using DomainUser = Reparationstavlan.Domain.User;
@@ -12,7 +13,7 @@ namespace Reparationstavlan.Api.Controllers;
 
 /// <summary>
 /// Butikens jobb. Stationen och användaren kommer ALLTID från token, aldrig från anropet.
-/// Ett jobb på en annan station svarar 404 (MB-2).
+/// Ett jobb på en annan station svarar 404 (MB-2). Huvudkontoret får 403 här (MB-3).
 /// </summary>
 [ApiController]
 [Route("api/jobs")]
@@ -184,6 +185,103 @@ public class JobsController : ControllerBase
             UserId = staffId
         });
 
+        return await SaveAndReturnAsync(job);
+    }
+
+    // US-3.1: markera ett INLÄMNAT par som för slitet. Kunden får ett erbjudande.
+    [HttpPost("{id:guid}/offer")]
+    public async Task<ActionResult<JobDetailDto>> CreateOffer(Guid id, CreateOfferRequest request)
+    {
+        var stationId = User.GetStationId();
+        var staffId = User.GetUserId();
+        if (stationId is null || staffId is null)
+        {
+            return Forbid();
+        }
+
+        var job = await LoadJobAsync(id, stationId.Value);
+        if (job is null)
+        {
+            return NotFound();
+        }
+
+        if (job.Status != JobStatus.Inlamnad || job.Offer is not null)
+        {
+            return Problem(
+                title: "Bara ett inlämnat jobb utan erbjudande kan markeras som för slitet.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var now = DateTime.UtcNow;
+        var offer = new Offer
+        {
+            Id = Guid.NewGuid(),
+            JobId = job.Id,
+            Reason = request.Reason.Trim()
+        };
+        _db.Offers.Add(offer);
+        job.Offer = offer;
+
+        job.Status = JobStatus.ForSliten;
+        job.Version++;
+        _db.StatusEvents.Add(new StatusEvent
+        {
+            Id = Guid.NewGuid(),
+            JobId = job.Id,
+            Status = JobStatus.ForSliten,
+            At = now,
+            UserId = staffId
+        });
+
+        return await SaveAndReturnAsync(job);
+    }
+
+    // US-3.3 och MB-4: när kunden accepterat bekräftar butiken, och EN rabattkod skapas.
+    // Anropas bekräftelsen igen skapas ingen ny kod.
+    [HttpPost("{id:guid}/offer/confirm")]
+    public async Task<ActionResult<JobDetailDto>> ConfirmOffer(Guid id)
+    {
+        var stationId = User.GetStationId();
+        if (stationId is null)
+        {
+            return Forbid();
+        }
+
+        var job = await LoadJobAsync(id, stationId.Value);
+        if (job is null)
+        {
+            return NotFound();
+        }
+
+        if (job.Offer is null || job.Offer.Answer != OfferAnswer.Accepted)
+        {
+            return Problem(title: "Kunden har inte accepterat något erbjudande.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        if (job.Offer.DiscountCode is not null)
+        {
+            return Ok(ToDetail(job));
+        }
+
+        var discount = new DiscountCode
+        {
+            Id = Guid.NewGuid(),
+            OfferId = job.Offer.Id,
+            Code = "RAB-" + ActivationCodes.Generate(),
+            Percent = 20,
+            Expires = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(6)
+        };
+        _db.DiscountCodes.Add(discount);
+        job.Offer.DiscountCode = discount;
+        job.ClosedAt = DateTime.UtcNow;
+        job.Version++;
+
+        return await SaveAndReturnAsync(job);
+    }
+
+    private async Task<ActionResult<JobDetailDto>> SaveAndReturnAsync(RepairJob job)
+    {
         try
         {
             await _db.SaveChangesAsync();
@@ -202,6 +300,7 @@ public class JobsController : ControllerBase
         _db.Jobs
             .Include(j => j.Customer)
             .Include(j => j.StatusEvents)
+            .Include(j => j.Offer).ThenInclude(o => o!.DiscountCode)
             .FirstOrDefaultAsync(j => j.Id == id && j.StationId == stationId);
 
     private async Task<int> NextJobNumberAsync()
@@ -224,8 +323,7 @@ public class JobsController : ControllerBase
         job.Customer?.Name ?? "",
         job.Customer?.Email ?? "",
         job.CreatedAt,
-        job.StatusEvents
-            .OrderBy(e => e.At)
-            .Select(e => new StatusEventDto(e.Status.ToString(), e.At))
-            .ToList());
+        JobMapping.ToHistory(job.StatusEvents),
+        JobMapping.ToOfferDto(job.Offer),
+        JobMapping.ToDiscountDto(job.Offer));
 }

@@ -4,6 +4,8 @@ import { ROLE_LABEL } from "./labels";
 import LoginView from "./components/LoginView.jsx";
 import ActivateView from "./components/ActivateView.jsx";
 import StoreApp from "./components/StoreApp.jsx";
+import CustomerApp from "./components/CustomerApp.jsx";
+import HqApp from "./components/HqApp.jsx";
 
 export default function App() {
   const [session, setSession] = useState(getSession());
@@ -52,18 +54,8 @@ export default function App() {
       </header>
       <main>
         {session.role === "Store" && <StoreApp />}
-        {session.role === "Customer" && (
-          <section className="card">
-            <h2>Mina jeans</h2>
-            <p>Kundens vy byggs i nästa steg. Inloggningen fungerar redan.</p>
-          </section>
-        )}
-        {session.role === "HQ" && (
-          <section className="card">
-            <h2>Översikt</h2>
-            <p>Huvudkontorets vy byggs i ett senare steg. Inloggningen fungerar redan.</p>
-          </section>
-        )}
+        {session.role === "Customer" && <CustomerApp />}
+        {session.role === "HQ" && <HqApp />}
       </main>
     </>
   );
