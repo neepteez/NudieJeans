@@ -72,7 +72,11 @@ public class OverviewController : ControllerBase
                 Type = j.Station.Type,
                 j.CreatedAt,
                 IsOpen = j.ClosedAt == null,
-                IsWornOut = j.Status == JobStatus.ForSliten
+                // En lagning är ett jobb som har haft status Under lagning.
+                HadRepair = j.StatusEvents.Any(e => e.Status == JobStatus.UnderLagning),
+                // Ett slitet par är ett jobb som fått ett erbjudande, även om kunden tackade nej
+                // (då byter jobbet status och skulle annars försvinna ur siffran).
+                HadOffer = j.Offer != null
             })
             .ToListAsync();
 
@@ -88,8 +92,9 @@ public class OverviewController : ControllerBase
                 g.Key.Type.ToString(),
                 g.Key.Month,
                 g.Count(),
+                g.Count(x => x.HadRepair),
                 g.Count(x => x.IsOpen),
-                g.Count(x => x.IsWornOut)))
+                g.Count(x => x.HadOffer)))
             .OrderBy(r => r.Month)
             .ThenBy(r => r.Station)
             .ToList();

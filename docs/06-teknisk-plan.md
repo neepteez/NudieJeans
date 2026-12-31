@@ -39,7 +39,7 @@ Försenat och ej hämtat är inga egna statusar utan beräknas: "försenat" när
 ## Arkitektur
 ```mermaid
 flowchart LR
-  A[React + TypeScript] -->|HTTPS/JSON| B[ASP.NET Core Web API]
+  A[React (JavaScript, Vite)] -->|HTTPS/JSON| B[ASP.NET Core Web API]
   B --> C[(SQL-databas via EF Core)]
   B --> D[Bakgrundsjobb: anonymisering]
   D --> C
@@ -61,6 +61,7 @@ flowchart LR
 | POST | /api/jobs/{id}/comments | Butik | US-2.7 |
 | POST | /api/jobs/{id}/offer | Butik | US-3.1 |
 | POST | /api/jobs/{id}/offer/confirm | Butik | US-3.3 |
+| POST | /api/jobs/{id}/customer/activation-code | Butik | US-1.5 (tappad kod) |
 | GET | /api/overview?from&to&type | HQ | US-4.1, US-4.2, US-4.5 |
 | POST | /api/stations | HQ | US-4.3 |
 | POST | /api/users | HQ | US-4.3 |
@@ -75,6 +76,7 @@ Anonymisering (US-4.6) körs som bakgrundsjobb och har inget endpoint.
 | Skapa jobb, byta status, ändra klar senast | Nej | Egen station | Nej |
 | Kommentera jobb | Nej | Egen station | Nej |
 | Skapa erbjudande, bekräfta inlämning | Nej | Egen station | Nej |
+| Ge kunden ny aktiveringskod (tappad kod) | Nej | Egen station | Nej |
 | Svara på erbjudande | Eget | Nej | Nej |
 | Se rabattkod | Egen | Nej | Nej |
 | Se översikt (bara siffror) | Nej | Nej | Ja |
@@ -101,3 +103,18 @@ Namn och e-post sparas så länge ärendet är aktivt och ett år efter att det 
 |---|---|---|
 | Andel jobb klara senast först lovade datum | klara i tid / alla klara | minst 85 % |
 | Skillnad i väntetid mellan stationer | median dagar Inlämnad→Klar att hämta, högsta minus lägsta station | minskar över tid |
+
+## Status efter Del B
+Skillnader mellan planen ovan och det som är byggt:
+- Frontend är skriven i JavaScript (React med Vite), inte TypeScript.
+- Databasen är SQLite via EF Core.
+- Butiken ser inte rabattkoden. Den visas bara för kunden, enligt matrisen. Butiken ser bara att koden är skapad.
+- Butiken kan ge en kund som tappat sin aktiveringskod en ny kod (POST /api/jobs/{id}/customer/activation-code). Den gamla koden slutar gälla.
+- Inte byggt: bakgrundsjobbet för anonymisering (US-4.6), PATCH /api/jobs/{id}/estimate (US-1.4), kommentarer (US-2.7), filter, sök och försenade i GET /api/jobs (US-2.4 till US-2.6) samt stationer och användare för HQ (US-4.3).
+
+### Så räknar översikten
+Siffrorna är per station och månad, efter månaden då jobbet lämnades in.
+- Inlämningar: alla registrerade jobb.
+- Lagningar: jobb som har haft status Under lagning, alltså där en lagning har påbörjats eller gjorts.
+- Öppna jobb: jobb som inte är avslutade.
+- Slitna par: jobb som fått ett erbjudande om för slitet par, oavsett om kunden tackade ja eller nej.

@@ -75,9 +75,10 @@ export default function HqApp() {
                 <th>Månad</th>
                 <th>Station</th>
                 <th>Typ</th>
-                <th>Antal jobb</th>
-                <th>Varav öppna</th>
-                <th>Varav för slitna</th>
+                <th>Inlämningar</th>
+                <th>Lagningar</th>
+                <th>Öppna jobb</th>
+                <th>Slitna par</th>
               </tr>
             </thead>
             <tbody>
@@ -86,7 +87,8 @@ export default function HqApp() {
                   <td>{row.month}</td>
                   <td>{row.station}</td>
                   <td>{row.stationType}</td>
-                  <td>{row.total}</td>
+                  <td>{row.submissions}</td>
+                  <td>{row.repairs}</td>
                   <td>{row.open}</td>
                   <td>{row.wornOut}</td>
                 </tr>
@@ -95,7 +97,10 @@ export default function HqApp() {
           </table>
         </div>
       )}
-      <p className="hint">Bara siffror visas. Kundnamn och e-post är aldrig synliga för huvudkontoret.</p>
+      <p className="hint">
+        Månad = månaden då jobbet lämnades in. Lagningar = jobb som haft status Under lagning. Slitna par = jobb som
+        fått ett erbjudande, även om kunden tackade nej. Bara siffror visas, aldrig kundnamn eller e-post.
+      </p>
     </section>
   );
 }

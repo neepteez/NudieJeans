@@ -9,6 +9,7 @@ export default function JobDetail({ id, onBack }) {
   const [saving, setSaving] = useState(false);
   const [reason, setReason] = useState("");
   const [showOfferForm, setShowOfferForm] = useState(false);
+  const [newCode, setNewCode] = useState(null);
 
   async function load() {
     setError("");
@@ -51,6 +52,19 @@ export default function JobDetail({ id, onBack }) {
 
   const confirmOffer = () => run(() => api.post(`/api/jobs/${id}/offer/confirm`));
 
+  // Kunden har tappat sin aktiveringskod: butiken ger en ny (den gamla slutar gälla).
+  async function giveNewCode() {
+    setActionError("");
+    setSaving(true);
+    try {
+      setNewCode(await api.post(`/api/jobs/${id}/customer/activation-code`));
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (error) {
     return (
       <section className="card">
@@ -90,6 +104,22 @@ export default function JobDetail({ id, onBack }) {
         <dt>Klar senast</dt>
         <dd>{job.estimatedReady}</dd>
       </dl>
+
+      {job.customerActivated === false && (
+        <div className="notice">
+          <p>Kunden har inte aktiverat sitt konto än.</p>
+          {newCode ? (
+            <div>
+              <p>Ny aktiveringskod (visas bara nu, giltig till {formatDateTime(newCode.expiresAt)}):</p>
+              <p className="code">{newCode.activationCode}</p>
+            </div>
+          ) : (
+            <button className="secondary" disabled={saving} onClick={giveNewCode}>
+              Ge kunden en ny aktiveringskod
+            </button>
+          )}
+        </div>
+      )}
 
       {next.length > 0 && (
         <div className="row">
@@ -132,18 +162,13 @@ export default function JobDetail({ id, onBack }) {
             Motivering: <em>{offer.reason}</em>
           </p>
           <p>{offerAnswerForStore(offer.answer)}</p>
-          {offer.answer === "Accepted" && !job.discountCode && (
+          {offer.answer === "Accepted" && !job.discountCodeCreated && (
             <button disabled={saving} onClick={confirmOffer}>
               {saving ? "Sparar..." : "Bekräfta inlämning och skapa rabattkod"}
             </button>
           )}
-          {job.discountCode && (
-            <div>
-              <p>
-                Rabattkod ({job.discountCode.percent} %, giltig till {job.discountCode.expires}):
-              </p>
-              <p className="code">{job.discountCode.code}</p>
-            </div>
+          {job.discountCodeCreated && (
+            <p>Rabattkoden är skapad och visas för kunden. Butiken ser inte själva koden.</p>
           )}
         </div>
       )}

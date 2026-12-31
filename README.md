@@ -44,8 +44,8 @@ som miljövariabeln `Jwt__Key` på hosten och finns aldrig i repot.
 ## Vad som är byggt (alla Must-stories)
 - Inloggning med JWT och tre roller (kund, butik, huvudkontor)
 - Kund: aktivera konto, se egna jobb med status, klar senast och historik, svara på erbjudande, se rabattkod
-- Butik: registrera inlämning, stationens kö, byta status, markera för sliten, bekräfta och skapa rabattkod
-- Huvudkontor: översikt per station och månad med filter, utan kunduppgifter
+- Butik: registrera inlämning, stationens kö, byta status, markera för sliten, bekräfta (rabattkoden skapas och visas bara för kunden), ge kunden ny aktiveringskod om den tappats
+- Huvudkontor: översikt per station och månad (inlämningar, lagningar, öppna jobb och slitna par) med filter, utan kunduppgifter
 - Missbruksberättelser: neutrala inloggningsfel, spärr mot gissning (429), engångsaktiveringskod,
   andras jobb ger 404, annan stations jobb ger 404, huvudkontoret nekas persondata (403),
   en rabattkod per jobb
@@ -63,6 +63,7 @@ Enhetstester och integrationstester (WebApplicationFactory) bevisar acceptanskri
 - Id och station läses ur token på servern, aldrig ur anropet
 - Inga hemligheter i repot: tokennyckeln sätts med user-secrets lokalt och miljövariabel vid drift
 - Lösenord och koder sparas som hashar
+- Rabattkoden visas bara för kunden, aldrig för butiken eller huvudkontoret
 - Begränsningar: SQLite i containern nollställs vid omstart, och spärren mot gissning räknas per adress
 
 ## Dokument (Del A)

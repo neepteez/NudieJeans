@@ -280,6 +280,39 @@ public class JobsController : ControllerBase
         return await SaveAndReturnAsync(job);
     }
 
+    // US-1.5: en kund som tappat sin aktiveringskod kan få en ny av butiken.
+    // Den gamla koden slutar gälla. Bara kunder som inte aktiverat kontot kan få en ny kod,
+    // och bara butiken på stationen där jobbet ligger (annars 404).
+    [HttpPost("{id:guid}/customer/activation-code")]
+    public async Task<ActionResult<NewActivationCodeResponse>> NewActivationCode(Guid id)
+    {
+        var stationId = User.GetStationId();
+        if (stationId is null)
+        {
+            return Forbid();
+        }
+
+        var job = await LoadJobAsync(id, stationId.Value);
+        if (job?.Customer is null)
+        {
+            return NotFound();
+        }
+
+        var customer = job.Customer;
+        if (customer.Active)
+        {
+            return Problem(title: "Kunden har redan ett aktiverat konto.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var code = ActivationCodes.Generate();
+        customer.ActivationCodeHash = _hasher.HashPassword(customer, code);
+        customer.ActivationExpires = DateTime.UtcNow.AddDays(14);
+        await _db.SaveChangesAsync();
+
+        return Ok(new NewActivationCodeResponse(code, customer.ActivationExpires.Value));
+    }
+
     private async Task<ActionResult<JobDetailDto>> SaveAndReturnAsync(RepairJob job)
     {
         try
@@ -325,5 +358,6 @@ public class JobsController : ControllerBase
         job.CreatedAt,
         JobMapping.ToHistory(job.StatusEvents),
         JobMapping.ToOfferDto(job.Offer),
-        JobMapping.ToDiscountDto(job.Offer));
+        job.Offer?.DiscountCode is not null,
+        job.Customer?.Active ?? true);
 }

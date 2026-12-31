@@ -24,7 +24,10 @@ public record JobDetailDto(
     DateTime CreatedAt,
     List<StatusEventDto> History,
     OfferDto? Offer = null,
-    DiscountCodeDto? DiscountCode = null);
+    // Butiken ser BARA att en rabattkod har skapats. Själva koden visas bara för kunden (se behörighetsmatrisen).
+    bool DiscountCodeCreated = false,
+    // False om kunden ännu inte har aktiverat sitt konto, så att butiken kan ge en ny aktiveringskod.
+    bool CustomerActivated = true);
 
 public class CreateJobRequest
 {
@@ -80,5 +83,12 @@ public class AnswerOfferRequest
 }
 
 // Huvudkontorets översikt: bara siffror, aldrig namn eller e-post.
+// Månad = månaden då jobbet lämnades in.
+// Submissions = inlämningar (alla registrerade jobb).
+// Repairs = lagningar (jobb som har haft status Under lagning).
+// Open = öppna jobb (inte avslutade).
+// WornOut = slitna par (jobb som fått ett erbjudande, oavsett om kunden tackade ja eller nej).
 public record OverviewRowDto(
-    string Station, string StationType, string Month, int Total, int Open, int WornOut);
+    string Station, string StationType, string Month, int Submissions, int Repairs, int Open, int WornOut);
+
+public record NewActivationCodeResponse(string ActivationCode, DateTime ExpiresAt);

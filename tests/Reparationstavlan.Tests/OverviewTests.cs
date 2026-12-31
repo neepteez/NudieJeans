@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Reparationstavlan.Api.Dtos;
@@ -26,7 +27,7 @@ public class OverviewTests : IClassFixture<ApiFactory>
         Assert.DoesNotContain("example.test", json);
         Assert.DoesNotContain("Elin", json);
         var rows = await response.Content.ReadFromJsonAsync<List<OverviewRowDto>>();
-        Assert.Contains(rows!, r => r.Station == "Göteborg" && r.Total >= 1 && r.Open >= 1);
+        Assert.Contains(rows!, r => r.Station == "Göteborg" && r.Submissions >= 1 && r.Repairs >= 1 && r.Open >= 1);
     }
 
     [Fact]
@@ -91,5 +92,50 @@ public class OverviewTests : IClassFixture<ApiFactory>
         var response = await hq.GetAsync("/api/overview?type=Finns-inte");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private static async Task<OverviewRowDto> GoteborgThisMonthAsync(HttpClient hq)
+    {
+        var month = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var rows = await hq.GetFromJsonAsync<List<OverviewRowDto>>("/api/overview");
+        return rows!.FirstOrDefault(r => r.Station == "Göteborg" && r.Month == month)
+               ?? new OverviewRowDto("Göteborg", "Egen", month, 0, 0, 0, 0);
+    }
+
+    [Fact]
+    public async Task Inlamning_raknas_som_lagning_forst_nar_lagningen_paborjats()
+    {
+        var hq = await _factory.LoginClientAsync(TestAccounts.HQ);
+        var store = await _factory.LoginClientAsync(TestAccounts.StoreGoteborg);
+        var start = await GoteborgThisMonthAsync(hq);
+
+        var created = await store.CreateJobAsync(TestData.NewEmail());
+        var afterSubmit = await GoteborgThisMonthAsync(hq);
+        await store.PatchStatusAsync(created.Job.Id, "UnderLagning");
+        var afterRepair = await GoteborgThisMonthAsync(hq);
+
+        Assert.Equal(start.Submissions + 1, afterSubmit.Submissions);
+        Assert.Equal(start.Repairs, afterSubmit.Repairs);
+        Assert.Equal(start.Repairs + 1, afterRepair.Repairs);
+        Assert.Equal(afterSubmit.Submissions, afterRepair.Submissions);
+    }
+
+    [Fact]
+    public async Task Slitet_par_raknas_aven_nar_kunden_tackat_nej_och_ar_ingen_lagning()
+    {
+        var hq = await _factory.LoginClientAsync(TestAccounts.HQ);
+        var store = await _factory.LoginClientAsync(TestAccounts.StoreGoteborg);
+        var (customer, created) = await _factory.NewCustomerWithJobAsync(store);
+        var start = await GoteborgThisMonthAsync(hq);
+
+        await store.CreateOfferAsync(created.Job.Id);
+        var whileOpen = await GoteborgThisMonthAsync(hq);
+        await customer.AnswerOfferAsync(created.Job.Id, false);
+        var afterDecline = await GoteborgThisMonthAsync(hq);
+
+        Assert.Equal(start.WornOut + 1, whileOpen.WornOut);
+        // Efter nej byter jobbet status till Klar att hämta, men paret ska fortfarande räknas som slitet.
+        Assert.Equal(whileOpen.WornOut, afterDecline.WornOut);
+        Assert.Equal(start.Repairs, afterDecline.Repairs);
     }
 }

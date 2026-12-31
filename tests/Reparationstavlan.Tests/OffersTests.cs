@@ -104,7 +104,7 @@ public class OffersTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Rabattkod_skapas_en_gang_efter_butikens_bekraftelse()
+    public async Task Rabattkod_skapas_en_gang_och_syns_bara_for_kunden()
     {
         var (store, customer, jobId) = await WornOutJobAsync();
         await customer.AnswerOfferAsync(jobId, true);
@@ -112,19 +112,25 @@ public class OffersTests : IClassFixture<ApiFactory>
         var before = await customer.GetFromJsonAsync<MyJobDetailDto>($"/api/me/jobs/{jobId}");
         var customerConfirm = await customer.PostAsync($"/api/jobs/{jobId}/offer/confirm", null);
         var first = await store.PostAsync($"/api/jobs/{jobId}/offer/confirm", null);
+        var firstJson = await first.Content.ReadAsStringAsync();
+        var codeAfterFirst = (await customer.GetFromJsonAsync<MyJobDetailDto>($"/api/me/jobs/{jobId}"))!.DiscountCode!;
         var second = await store.PostAsync($"/api/jobs/{jobId}/offer/confirm", null);
+        var codeAfterSecond = (await customer.GetFromJsonAsync<MyJobDetailDto>($"/api/me/jobs/{jobId}"))!.DiscountCode!;
+        var storeView = await store.GetStringAsync($"/api/jobs/{jobId}");
 
         Assert.Null(before!.DiscountCode);
         Assert.Equal(HttpStatusCode.Forbidden, customerConfirm.StatusCode);
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
-        var firstJob = await first.Content.ReadFromJsonAsync<JobDetailDto>();
-        var secondJob = await second.Content.ReadFromJsonAsync<JobDetailDto>();
-        Assert.StartsWith("RAB-", firstJob!.DiscountCode!.Code);
-        Assert.Equal(20, firstJob.DiscountCode.Percent);
-        Assert.Equal(firstJob.DiscountCode.Code, secondJob!.DiscountCode!.Code);
-        var after = await customer.GetFromJsonAsync<MyJobDetailDto>($"/api/me/jobs/{jobId}");
-        Assert.Equal(firstJob.DiscountCode.Code, after!.DiscountCode!.Code);
+        Assert.StartsWith("RAB-", codeAfterFirst.Code);
+        Assert.Equal(20, codeAfterFirst.Percent);
+        // MB-4: bekräftas det igen skapas ingen ny kod.
+        Assert.Equal(codeAfterFirst.Code, codeAfterSecond.Code);
+        // Matrisen i docs/06: butiken ser inte rabattkoden, bara att den är skapad.
+        var storeJob = await first.Content.ReadFromJsonAsync<JobDetailDto>();
+        Assert.True(storeJob!.DiscountCodeCreated);
+        Assert.DoesNotContain("RAB-", firstJson);
+        Assert.DoesNotContain("RAB-", storeView);
     }
 
     [Fact]
