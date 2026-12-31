@@ -1,7 +1,7 @@
 # Skärmdumpar av projektvyer
 
 ## Del B 
-![Board](board.png)
+![Board](Board.png)
 ![Tabell per epic](tabell.png)
 ![Roadmap](roadmap.png)
-![Must](must.png)
+![Must](Must.png)
